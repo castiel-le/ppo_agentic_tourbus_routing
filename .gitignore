@@ -1,30 +1,19 @@
-# Dữ liệu – không đưa lên git
-dataset/
-data/raw/
-data/interim/
-data/processed/
-data/cache/
-*.zip
-*.csv
-!src/**/*.csv
-# Báo cáo nhỏ, không chứa dữ liệu cá nhân → được commit để chia sẻ giữa các chặng
-!reports/*.csv
-# Dữ liệu khuôn mặt tài xế – tuyệt đối không commit
-data/video/
-*.mp4
-*.avi
-# Biến môi trường, API key – không commit
-.env
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
-.ipynb_checkpoints/
-runs/
-checkpoints/
-# Office lock files
-~$*
-
-# Ma trận cuối + bản giả (không có dữ liệu cá nhân, chỉ toạ độ POI/hub) → chia sẻ qua git cho người làm routing
-!data/final/*.csv
+.pytest_cache/
 *.egg-info/
+.ipynb_checkpoints/
+
+# Model weights & generated outputs
+backend/models/*.safetensors
+backend/models/*.zip
+!backend/models/.gitkeep
+runs/
+backend/results/*.html
+backend/results/*.png
+
+# Environment & editor files
+.env
+~$*

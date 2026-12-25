@@ -1,22 +1,24 @@
-# Xử lý dữ liệu
+# CUDA 13.0 PyTorch index (forces GPU wheel instead of PyPI's CPU-only Windows build)
+--extra-index-url https://download.pytorch.org/whl/cu130
+
+# Street-level PPO (GPU CUDA, pure PyTorch + safetensors)
+torch==2.14.1+cu130
+safetensors>=0.4
+gymnasium>=1.0
+
+# Core data & graph arrays
 numpy>=1.26
 pandas>=2.2
 pyarrow>=15
-# Bản đồ và đồ thị
-osmnx>=2.0
-networkx>=3.2
-shapely>=2.0
-folium>=0.16
-# Giai đoạn 2 (phân tích khuôn mặt) – cài khi cần
-# mediapipe>=0.10
-# opencv-python>=4.9
-# Kiểm thử
-pytest>=8
-pyyaml>=6
+scipy>=1.11
+typing-extensions>=4.12
 
-# Reinforcement learning (PPO)
-stable-baselines3>=2.9
-sb3-contrib>=2.9       # MaskablePPO (action mask)
-gymnasium>=1.0
-torch
-scipy>=1.11          # ab_estimator: Dijkstra trên đồ thị OSM cho A/B bất kỳ
+# Web interface (MapLibre GL JS + FastAPI)
+fastapi>=0.115
+pydantic>=2.11
+uvicorn>=0.30
+
+# Visualization & testing
+matplotlib>=3.6
+pytest>=8.0
+httpx>=0.28
