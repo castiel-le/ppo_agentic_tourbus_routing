@@ -500,14 +500,68 @@ label {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.4px;
 }
+.guide-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 0 12px;
+  gap: 4px;
+}
+.guide-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.guide-tab:hover {
+  color: var(--ink);
+}
+.guide-tab[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--blue);
+}
+.tab-count {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #edf2f7;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.guide-tab[aria-selected="true"] .tab-count {
+  background: #e7eeff;
+  color: var(--blue);
+}
+.guide-tab-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.guide-tab-panel[hidden] {
+  display: none !important;
+}
 .guide-stops {
   list-style: none;
   margin: 0;
-  padding: 12px 12px;
-  overflow: visible;
-  flex-shrink: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+  flex: 1 1 auto;
   min-height: 0;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 .guide-stops li {
   position: relative;
@@ -590,25 +644,29 @@ label {
   border-color: var(--ink);
 }
 .road-directions {
-  min-height: 70px;
-  overflow: visible;
-  flex-shrink: 0;
-  padding: 10px 20px;
-  border-top: 1px solid var(--line);
+  padding: 10px 16px;
 }
 .road-directions h3 {
-  margin: 0 0 5px;
+  margin: 0 0 4px;
   font-size: 13px;
+  flex-shrink: 0;
 }
 .road-directions p {
   margin: 0 0 8px;
   color: var(--muted);
   font-size: 10px;
   line-height: 1.4;
+  flex-shrink: 0;
 }
 .road-directions ol {
   margin: 0;
   padding-left: 22px;
+  padding-right: 6px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 .road-directions li { padding-left: 3px; }
 .road-directions button {
@@ -653,6 +711,11 @@ label {
 #guide-map-note {
   color: #9a641c;
 }
+#guide-collected {
+  max-height: 44px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
 @media (max-width: 1000px) and (min-width: 701px) {
   .route-guide {
     width: 310px;
@@ -666,7 +729,10 @@ label {
     left: 10px;
     right: 10px;
     width: auto;
-    max-height: min(55dvh, calc(100dvh - 140px));
+    max-height: min(65dvh, calc(100dvh - 120px));
+  }
+  .guide-tab-panel {
+    min-height: 120px;
   }
   .guide-header {
     padding: 12px 14px 0;

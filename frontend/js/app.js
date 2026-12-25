@@ -593,13 +593,31 @@
     $("road-selected").textContent = result.instructions.length
       ? "Select a road to highlight it on the map."
       : "Both endpoints share a road node; no road sections to list.";
+    $("tab-stops-count").textContent = String(result.route.length);
+    $("tab-roads-count").textContent = String(result.instructions.length);
+    setGuideTab("stops");
   }
+
+  /** Switch between the POIs/stops list and the Roads list in the route guide.
+   * @param {"stops" | "roads"} tab - Tab to activate.
+   * @returns {void}
+   */
+  function setGuideTab(tab) {
+    const isStops = tab === "stops";
+    $("tab-stops").setAttribute("aria-selected", String(isStops));
+    $("tab-roads").setAttribute("aria-selected", String(!isStops));
+    $("panel-stops").hidden = !isStops;
+    $("panel-roads").hidden = isStops;
+  }
+  $("tab-stops").onclick = () => setGuideTab("stops");
+  $("tab-roads").onclick = () => setGuideTab("roads");
 
   /** Highlight the selected named section using the same edges as the solver. */
   function selectRoadStep(index, moveMap = true) {
     const step = state.result?.instructions[index];
     if (!step) return;
     state.roadStepIndex = index;
+    if (!moveMap) setGuideTab("roads");
     const buttons = $("road-directions-list").querySelectorAll("button");
     buttons.forEach((button, i) => {
       if (i === index) button.setAttribute("aria-current", "step");
@@ -667,6 +685,7 @@
       `${index + 1} of ${state.result.route.length}`;
     updateGuideFocus();
     if (moveMap) {
+      setGuideTab("stops");
       buttons[index]?.scrollIntoView({ block: "nearest" });
       const point = state.byId.get(state.result.route[index]);
       if (map && state.mapReady && point) {

@@ -131,17 +131,52 @@
           </div>
         </dl>
       </header>
-      <section class="road-directions" aria-labelledby="directions-title">
+      <div class="guide-tabs" role="tablist" aria-label="Route details">
+        <button
+          id="tab-stops"
+          class="guide-tab"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panel-stops"
+        >
+          POIs &amp; stops <span id="tab-stops-count" class="tab-count"></span>
+        </button>
+        <button
+          id="tab-roads"
+          class="guide-tab"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-roads"
+        >
+          Roads <span id="tab-roads-count" class="tab-count"></span>
+        </button>
+      </div>
+      <section
+        id="panel-stops"
+        class="guide-tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-stops"
+      >
+        <ol
+          id="guide-stops"
+          class="guide-stops"
+          aria-label="Final route stop order"
+        ></ol>
+      </section>
+      <section
+        id="panel-roads"
+        class="road-directions guide-tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-roads"
+        hidden
+      >
         <h3 id="directions-title">Roads along your route</h3>
         <p>Choose a road below to highlight its path, or click the route line to see its name. Turns are estimates from graph nodes.</p>
         <p id="road-selected" role="status">Select a road to highlight it on the map.</p>
         <ol id="road-directions-list"></ol>
       </section>
-      <ol
-        id="guide-stops"
-        class="guide-stops"
-        aria-label="Final route stop order"
-      ></ol>
       <footer class="guide-footer">
         <nav class="guide-navigation" aria-label="Browse route stops">
           <button id="guide-previous" type="button">‹ Previous stop</button>
