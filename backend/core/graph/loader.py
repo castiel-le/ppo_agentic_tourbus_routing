@@ -190,31 +190,38 @@ def road_instructions(
     the full curved road geometry instead of straight reduced-graph chords.
     """
     steps: list[dict[str, Any]] = []
+    prev_seg_coords: list[list[float]] | None = None
     for index, (length, _width, name) in enumerate(details):
         seg_coords = (
             [list(pt) for pt in edge_geoms[index]]
             if edge_geoms is not None
-            else [coords[index], coords[index + 1]]
+            else [list(coords[index]), list(coords[index + 1])]
         )
-        if steps and steps[-1]["road"] == name:
-            steps[-1]["distance_m"] += length
-            steps[-1]["coordinates"].extend(seg_coords[1:])
-            continue
-        action = "Start on" if index == 0 else "Continue onto"
-        if index:
-            incoming = (np.asarray(coords[index]) - coords[index - 1]) * scale
-            outgoing = (np.asarray(coords[index + 1]) - coords[index]) * scale
+        angle = 0.0
+        if index and prev_seg_coords is not None:
+            incoming = (
+                np.asarray(prev_seg_coords[-1]) - np.asarray(prev_seg_coords[-2])
+            ) * scale
+            outgoing = (np.asarray(seg_coords[1]) - np.asarray(seg_coords[0])) * scale
             if np.linalg.norm(incoming) > 1 and np.linalg.norm(outgoing) > 1:
                 cross = incoming[0] * outgoing[1] - incoming[1] * outgoing[0]
                 angle = math.degrees(
                     math.atan2(cross, float(np.dot(incoming, outgoing)))
                 )
-                if abs(angle) >= 150:
-                    action = "Make a U-turn onto"
-                elif angle >= 30:
-                    action = "Turn left onto"
-                elif angle <= -30:
-                    action = "Turn right onto"
+        is_u_turn = index > 0 and abs(angle) >= 150
+        if steps and steps[-1]["road"] == name and not is_u_turn:
+            steps[-1]["distance_m"] += length
+            steps[-1]["coordinates"].extend(seg_coords[1:])
+            prev_seg_coords = seg_coords
+            continue
+        action = "Start on" if index == 0 else "Continue onto"
+        if index:
+            if is_u_turn:
+                action = "Make a U-turn onto"
+            elif angle >= 30:
+                action = "Turn left onto"
+            elif angle <= -30:
+                action = "Turn right onto"
         steps.append(
             {
                 "action": action,
@@ -224,4 +231,5 @@ def road_instructions(
                 "coordinates": seg_coords,
             }
         )
+        prev_seg_coords = seg_coords
     return steps

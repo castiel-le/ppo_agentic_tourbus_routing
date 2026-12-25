@@ -36,20 +36,43 @@ def refine_anti_loop_mask(
     prev_node: int | None,
     since_poi_edges: set[int],
     *,
-    block_u_turn: bool = False,
+    block_u_turn: bool = True,
+    prev_edge: int | None = None,
 ) -> np.ndarray:
-    """Filter edges already traversed since the last newly collected POI (and optional U-turns)."""
+    """Filter U-turns (backtracks and >= 150 deg reversals) and repeated edges since last POI.
+
+    Priority order (never strands the bus if all non-U-turn moves are infeasible):
+      1. Avoid both U-turns and edges already traversed since the last new POI.
+      2. Avoid U-turns (even if repeating an edge around a block).
+      3. Avoid edges already traversed since the last new POI.
+      4. Original feasible mask (only reached at genuine dead-end nodes).
+    """
     valid = np.flatnonzero(mask)
     if len(valid) <= 1:
         return mask
     edges, _, to = env._cand
-    if block_u_turn and prev_node is not None:
+
+    def _is_u_turn(a: int) -> bool:
+        edge_a = int(edges[a])
+        if hasattr(env.g, "is_u_turn"):
+            return env.g.is_u_turn(prev_edge, edge_a, prev_node=prev_node)
+        return prev_node is not None and int(to[a]) == prev_node
+
+    if block_u_turn and (prev_node is not None or prev_edge is not None):
+        no_u_turn_no_repeat = mask.copy()
+        for a in valid:
+            if int(edges[a]) in since_poi_edges or _is_u_turn(int(a)):
+                no_u_turn_no_repeat[a] = False
+        if no_u_turn_no_repeat.any():
+            return no_u_turn_no_repeat
+
         no_u_turn = mask.copy()
         for a in valid:
-            if int(edges[a]) in since_poi_edges or int(to[a]) == prev_node:
+            if _is_u_turn(int(a)):
                 no_u_turn[a] = False
         if no_u_turn.any():
             return no_u_turn
+
     no_repeat = mask.copy()
     for a in valid:
         if int(edges[a]) in since_poi_edges:

@@ -36,7 +36,7 @@ from backend.core.graph.loader import (
     road_widths,
     snap_points,
 )
-from backend.core.utils.geo import normalize_road_name
+from backend.core.utils.geo import decode_polyline, normalize_road_name
 from backend.core.utils.timeslots import slot_of
 
 # Per-edge and global observation dimensions.
@@ -101,6 +101,7 @@ class GraphData:
         self.indptr = np.r_[0, np.cumsum(np.bincount(self.src, minlength=self.n))]
         self.max_degree = int(np.diff(self.indptr).max()) if self.n > 0 else 0
         self.coords = nodes[["lon", "lat"]].to_numpy()
+        self.edge_start_dir, self.edge_end_dir = self._compute_edge_tangents()
 
         def width_of(name: object) -> float:
             if not widths:
@@ -259,6 +260,64 @@ class GraphData:
         if len(nodes) == 0:
             return np.full(self.n, np.inf)
         return dijkstra(self._rev[slot], directed=True, indices=nodes, min_only=True)
+
+    def _compute_edge_tangents(self) -> tuple[np.ndarray, np.ndarray]:
+        """Precompute unit start/end tangent vectors ``(E, 2)`` in metres for U-turn checks."""
+        m = len(self.src)
+        start_dir = np.zeros((m, 2), dtype=np.float64)
+        end_dir = np.zeros((m, 2), dtype=np.float64)
+        if m == 0:
+            return start_dir, end_dir
+        cos_lat = math.cos(math.radians(float(self.coords[:, 1].mean())))
+        sx = 111320.0 * cos_lat
+        sy = 111320.0
+        u_xy = self.coords[self.src]
+        v_xy = self.coords[self.dst]
+        dx = (v_xy[:, 0] - u_xy[:, 0]) * sx
+        dy = (v_xy[:, 1] - u_xy[:, 1]) * sy
+        norm = np.hypot(dx, dy)
+        ok = norm > 1e-6
+        start_dir[ok, 0] = dx[ok] / norm[ok]
+        start_dir[ok, 1] = dy[ok] / norm[ok]
+        end_dir[ok] = start_dir[ok]
+        for e, graw in enumerate(self.edge_geom):
+            if not graw:
+                continue
+            pts = decode_polyline(graw)
+            if len(pts) < 2:
+                continue
+            p0 = pts[0]
+            for p1 in pts[1:]:
+                vx, vy = (p1[0] - p0[0]) * sx, (p1[1] - p0[1]) * sy
+                vn = math.hypot(vx, vy)
+                if vn > 0.5:
+                    start_dir[e, 0], start_dir[e, 1] = vx / vn, vy / vn
+                    break
+            q1 = pts[-1]
+            for q0 in reversed(pts[:-1]):
+                vx, vy = (q1[0] - q0[0]) * sx, (q1[1] - q0[1]) * sy
+                vn = math.hypot(vx, vy)
+                if vn > 0.5:
+                    end_dir[e, 0], end_dir[e, 1] = vx / vn, vy / vn
+                    break
+        return start_dir, end_dir
+
+    def is_u_turn(
+        self, prev_edge: int | None, next_edge: int, prev_node: int | None = None
+    ) -> bool:
+        """Return True if taking ``next_edge`` immediately reverses direction (>= 150 deg or backtrack)."""
+        if prev_node is not None and int(self.dst[next_edge]) == prev_node:
+            return True
+        if prev_edge is not None:
+            if int(self.dst[next_edge]) == int(self.src[prev_edge]):
+                return True
+            dot = float(
+                self.edge_end_dir[prev_edge, 0] * self.edge_start_dir[next_edge, 0]
+                + self.edge_end_dir[prev_edge, 1] * self.edge_start_dir[next_edge, 1]
+            )
+            if dot <= -0.8660254:  # cos(150 deg)
+                return True
+        return False
 
     def poi_distance_table(self, slot: str) -> np.ndarray:
         """C-contiguous ``(n, U)`` reverse-Dijkstra distance matrix to all unique POI nodes."""
@@ -683,11 +742,7 @@ class BusRouteEnv(gym.Env):
             reward -= self.ban_penalty
         if nxt in self.visited:
             reward -= self.revisit_penalty
-        if (
-            (not self._just_collected_poi)
-            and self._prev_node is not None
-            and nxt == self._prev_node
-        ):
+        if self._prev_node is not None and nxt == self._prev_node:
             reward -= self.u_turn_penalty
         self._edge_visits[edge_idx] = self._edge_visits.get(edge_idx, 0) + 1
         self.visited.add(nxt)

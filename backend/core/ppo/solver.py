@@ -174,6 +174,7 @@ class RouteOutput:
     unknown_width_m: float
     instructions: tuple[dict[str, Any], ...]
     banned_m: float = 0.0
+    u_turns: int = 0
 
     def to_snapshot(self) -> dict[str, Any]:
         return {
@@ -186,6 +187,7 @@ class RouteOutput:
             "narrow_m": float(self.narrow_m),
             "unknown_width_m": float(self.unknown_width_m),
             "banned_m": float(self.banned_m),
+            "u_turns": int(self.u_turns),
             "instructions": list(self.instructions),
         }
 
@@ -201,6 +203,7 @@ class RouteOutput:
             narrow_m=float(snapshot.get("narrow_m", 0.0)),
             unknown_width_m=float(snapshot.get("unknown_width_m", 0.0)),
             banned_m=float(snapshot.get("banned_m", 0.0)),
+            u_turns=int(snapshot.get("u_turns", 0)),
             instructions=tuple(snapshot.get("instructions", ())),
         )
 
@@ -264,12 +267,14 @@ class EdgeWalk:
     collected_mask: int
     score: float
     banned_m: float = 0.0
+    u_turns: int = 0
 
     @property
-    def quality(self) -> tuple[float, float, float, float, float]:
+    def quality(self) -> tuple[float, float, int, float, float, float]:
         return (
             -round(self.banned_m, 6),
             self.score,
+            -int(self.u_turns),
             -round(self.weighted_m, 6),
             -round(self.duration_s, 6),
             -round(self.distance_m, 6),
@@ -358,6 +363,8 @@ class StreetBaseSolver(BaseRouteSolver[StreetContext, EdgeWalk]):
         narrow_m = 0.0
         unknown_width_m = 0.0
         banned_m = 0.0
+        u_turns = 0
+        prev_edge: int | None = None
         collected_mask = cls._node_poi_mask(graph, start_node)
         nodes = [start_node]
 
@@ -365,6 +372,9 @@ class StreetBaseSolver(BaseRouteSolver[StreetContext, EdgeWalk]):
             edge = int(raw_edge)
             if edge < 0 or edge >= len(graph.dst) or int(graph.src[edge]) != cur:
                 return None
+            if prev_edge is not None and graph.is_u_turn(prev_edge, edge):
+                u_turns += 1
+            prev_edge = edge
             slot = slot_of((start_minute + int(elapsed // 60)) % 1440)
             elapsed += float(graph.time[slot][edge])
             if elapsed > budget_s + 1e-6:
@@ -398,6 +408,7 @@ class StreetBaseSolver(BaseRouteSolver[StreetContext, EdgeWalk]):
             collected_mask=collected_mask,
             score=cls._mask_score(graph, collected_mask),
             banned_m=banned_m,
+            u_turns=u_turns,
         )
 
     @classmethod
@@ -509,6 +520,16 @@ class StreetBaseSolver(BaseRouteSolver[StreetContext, EdgeWalk]):
                     if not (prev_idx < k <= idx):
                         outside_mask |= cls._node_poi_mask(graph, current.nodes[k])
                 if (outside_mask | span_mask) == outside_mask:
+                    # Never collapse a block-turnaround loop into a 180 deg U-turn.
+                    if (
+                        prev_idx > 0
+                        and idx < len(current.edges)
+                        and graph.is_u_turn(
+                            current.edges[prev_idx - 1], current.edges[idx]
+                        )
+                    ):
+                        first_seen[node] = idx
+                        continue
                     removed_span = (prev_idx, idx)
                     break
             if removed_span is None:
@@ -523,7 +544,7 @@ class StreetBaseSolver(BaseRouteSolver[StreetContext, EdgeWalk]):
                 start_minute,
                 budget_s,
             )
-            if candidate is None:
+            if candidate is None or candidate.u_turns > current.u_turns:
                 break
             cand_rank = rank(candidate)
             if cand_rank < current_rank:
@@ -632,6 +653,7 @@ class StreetBaseSolver(BaseRouteSolver[StreetContext, EdgeWalk]):
             "narrow_m": float(walk.narrow_m),
             "unknown_width_m": float(walk.unknown_width_m),
             "banned_m": float(walk.banned_m),
+            "u_turns": int(walk.u_turns),
             "instructions": road_instructions(
                 step_coords, details, scale, edge_geoms=edge_geoms
             ),
@@ -755,12 +777,18 @@ class StreetPPOSolver(StreetBaseSolver):
         prev_node: int | None,
         since_poi_edges: set[int],
         *,
-        block_u_turn: bool = False,
+        block_u_turn: bool = True,
+        prev_edge: int | None = None,
     ) -> np.ndarray:
         from backend.core.ppo.train import refine_anti_loop_mask
 
         return refine_anti_loop_mask(
-            env, mask, prev_node, since_poi_edges, block_u_turn=block_u_turn
+            env,
+            mask,
+            prev_node,
+            since_poi_edges,
+            block_u_turn=block_u_turn,
+            prev_edge=prev_edge,
         )
 
     def _rollout_once(
@@ -774,7 +802,7 @@ class StreetPPOSolver(StreetBaseSolver):
         deterministic: bool,
         rng: np.random.Generator | None,
         temperature: float = 1.0,
-        block_u_turn: bool = False,
+        block_u_turn: bool = True,
     ) -> EdgeWalk | None:
         from backend.core.ppo.policy import sample_masked_action
 
@@ -789,6 +817,7 @@ class StreetPPOSolver(StreetBaseSolver):
         )
         edges_taken: list[int] = []
         prev_node: int | None = None
+        prev_edge: int | None = None
         since_poi_edges: set[int] = set()
         done = False
         info: dict[str, Any] = {}
@@ -797,7 +826,12 @@ class StreetPPOSolver(StreetBaseSolver):
             mask = env.action_masks()
             if self.anti_loop:
                 mask = self._refine_anti_loop_mask(
-                    env, mask, prev_node, since_poi_edges, block_u_turn=block_u_turn
+                    env,
+                    mask,
+                    prev_node,
+                    since_poi_edges,
+                    block_u_turn=block_u_turn,
+                    prev_edge=prev_edge,
                 )
             if deterministic:
                 action_arr, _ = model.predict(obs, action_masks=mask, deterministic=True)
@@ -812,12 +846,12 @@ class StreetPPOSolver(StreetBaseSolver):
             edge_idx = int(info["edge_idx"])
             edges_taken.append(edge_idx)
             if self.anti_loop:
+                prev_node = old_cur
+                prev_edge = edge_idx
                 if info["gained_score"] > 0.0:
                     since_poi_edges.clear()
-                    prev_node = None
                 else:
                     since_poi_edges.add(edge_idx)
-                    prev_node = old_cur
             done = terminated or truncated
 
         if not info.get("success"):
@@ -881,7 +915,7 @@ class StreetPPOSolver(StreetBaseSolver):
                 deterministic=deterministic,
                 rng=rng,
                 temperature=temp,
-                block_u_turn=not deterministic,
+                block_u_turn=True,
             )
             if walk is None:
                 continue

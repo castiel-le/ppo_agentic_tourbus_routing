@@ -891,8 +891,9 @@
       });
       $("guide-map-note").hidden = false;
       const bannedKm = ((result.banned_m ?? 0) / 1000).toFixed(2);
+      const uTurns = result.u_turns ?? 0;
       $("guide-map-note").textContent =
-        `Narrow roads (<5.5m): ${(result.narrow_m / 1000).toFixed(2)} km · Unknown width: ${(result.unknown_width_m / 1000).toFixed(2)} km · Rush-hour banned: ${bannedKm} km.`;
+        `Narrow roads (<5.5m): ${(result.narrow_m / 1000).toFixed(2)} km · Unknown width: ${(result.unknown_width_m / 1000).toFixed(2)} km · Rush-hour banned: ${bannedKm} km · U-turns: ${uTurns}.`;
       updateMarkers();
     }
   }

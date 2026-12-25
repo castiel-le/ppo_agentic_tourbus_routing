@@ -357,6 +357,18 @@ def test_anti_loop_features_u_turn_penalty_and_legacy_13_features(graph, tmp_pat
     )
     assert m_fallback.any()
 
+    # U-turn masking must block backtracking and >= 150 deg reversals when a forward edge exists.
+    m_no_uturn = StreetPPOSolver._refine_anti_loop_mask(
+        env,
+        env.action_masks(),
+        prev_node=origin,
+        since_poi_edges=set(),
+        block_u_turn=True,
+        prev_edge=chosen_edge,
+    )
+    if int(env.action_masks().sum()) > 1:
+        assert not m_no_uturn[u_turn_slot]
+
     solver = StreetPPOSolver(legacy_ckpt, model=loaded, num_rollouts=2, anti_loop=True)
     walk = solver.solve(
         StreetContext(graph=graph),

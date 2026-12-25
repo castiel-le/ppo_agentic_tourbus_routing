@@ -19,6 +19,7 @@
  * @property {number} narrow_m - Length of matched narrow roads (< 5.5 m).
  * @property {number} unknown_width_m - Length without a matched road width.
  * @property {number} [banned_m] - Length on central-ring banned roads during rush hours.
+ * @property {number} [u_turns] - Number of U-turns along the route.
  * @property {{type: "LineString", coordinates: number[][]}} geometry - Road geometry.
  * @property {{action: string, road: string, distance_m: number, coordinate: number[], coordinates: number[][]}[]} instructions - Estimated road changes.
  * @property {string[]} collected - Unique credited POI IDs.

@@ -15,7 +15,7 @@ OpenFreeMap vector tiles require internet access; all road-graph, central-ring, 
 
 ## Supported Solvers
 
-- **`ppo`** (`StreetPPOSolver`): Street-level PPO policy running edge-by-edge on `backend/data/graph/reduced/` with curved OSM road geometry, Da Nang rush-hour central-ring polygon enforcement (`10:30–12:00` & `16:30–19:00`), `< 5.5 m` narrow-road avoidance, anti-loop masking, and zero-POI cycle pruning. Loads the trained model server-side on CPU (hidden from the browser UI).
+- **`ppo`** (`StreetPPOSolver`): Street-level PPO policy running edge-by-edge on `backend/data/graph/reduced/` with curved OSM road geometry, Da Nang rush-hour central-ring polygon enforcement (`10:30–12:00` & `16:30–19:00`), `< 5.5 m` narrow-road avoidance, 45-seat bus U-turn avoidance (blocks immediate backtracks and ≥ 150° reversals even after collecting a POI), anti-loop masking, and U-turn-safe zero-POI cycle pruning. Loads the trained model server-side on CPU (hidden from the browser UI).
 - **`dijkstra`** (`StreetDijkstraSolver`): Time-dependent fastest-estimated-time baseline across the 5 daily traffic slots, enforcing the same rush-hour central-ring ban and 2× narrow-road tie-breaking.
 
 ## HTTP API Contracts

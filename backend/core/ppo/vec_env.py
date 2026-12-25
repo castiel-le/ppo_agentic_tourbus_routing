@@ -631,7 +631,7 @@ class VecBusRouteEnv:
             shaping = torch.zeros(b, dtype=torch.float32, device=dev)
 
         revisited = self.visited[self._env_arange, nxt]
-        u_turn = (~self.just_collected_poi) & (self.prev_node >= 0) & (nxt == self.prev_node)
+        u_turn = (self.prev_node >= 0) & (nxt == self.prev_node)
 
         reward = -self.time_penalty * (dt / 60.0) + shaping + w_rew
         reward = reward - torch.where(banned_now, self.ban_penalty, 0.0)

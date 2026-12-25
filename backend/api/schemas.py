@@ -51,6 +51,7 @@ class RouteSnapshot(RouteReference):
     narrow_m: float
     unknown_width_m: float
     banned_m: NotRequired[float]
+    u_turns: NotRequired[int]
     instructions: list[RoadInstruction]
 
 
