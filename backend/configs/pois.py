@@ -196,7 +196,8 @@ POIS = [
     {
         "poi_id": 27,
         "name": "Làng lụa Hội An",
-        "coordinates": [15.88731, 108.32008],
+        # Mặt tiền 28 Nguyễn Tất Thành (tránh ngõ cụt bắt xe 45 chỗ quay đầu)
+        "coordinates": [15.88661, 108.32002],
         "category": "landmark",
         "score": 4.395,
     },
